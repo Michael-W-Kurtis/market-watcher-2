@@ -47,20 +47,18 @@ def wait_for_open():
         time.sleep(wait + 90)   # give the first minute bar time to post
 
 
-CHAT_ID_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                            ".telegram_chat_id")
-
-
 def send_telegram(message):
     """Send a message to your Telegram chat through your bot.
-    Token and chat id live next to this script, not in ~/market-watcher."""
+    TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID come from .env next to this
+    script. The old .telegram_chat_id file is still read if the variable
+    is unset."""
     import market_watch
     market_watch.load_env()
     token = os.environ.get("TELEGRAM_BOT_TOKEN")
-    if not token or not os.path.exists(CHAT_ID_FILE):
+    chat_id = market_watch.telegram_chat_id()
+    if not token:
         print("Telegram not set up, skipping.", flush=True)
         return
-    chat_id = open(CHAT_ID_FILE).read().strip()
     body = urllib.parse.urlencode({"chat_id": chat_id, "text": message}).encode()
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     with urllib.request.urlopen(url, data=body, timeout=15) as r:

@@ -286,14 +286,39 @@ def fetch(symbol):
     }
 
 
+def telegram_chat_id():
+    """Chat id for alerts.
+
+    TELEGRAM_CHAT_ID from the environment (filled from .env by load_env)
+    wins. If it is unset or blank and the old .telegram_chat_id file has
+    a value, use the file and warn. If neither is present, exit with an
+    error that names TELEGRAM_CHAT_ID."""
+    raw = os.environ.get("TELEGRAM_CHAT_ID")
+    if raw is not None and str(raw).strip():
+        return str(raw).strip()
+    chat_id = ""
+    if os.path.exists(CHAT_ID_FILE):
+        with open(CHAT_ID_FILE) as f:
+            chat_id = f.read().strip()
+    if chat_id:
+        print("warning: .telegram_chat_id is deprecated. Using it because "
+              "TELEGRAM_CHAT_ID is unset. Set TELEGRAM_CHAT_ID in .env and "
+              "remove .telegram_chat_id.",
+              file=sys.stderr, flush=True)
+        return chat_id
+    raise SystemExit(
+        "error: TELEGRAM_CHAT_ID is not set and .telegram_chat_id was "
+        "not found. Set TELEGRAM_CHAT_ID in .env.")
+
+
 def send_telegram(message, buttons=None):
     """Send HTML text to the alert chat. buttons is an optional list of
     rows, each a list of (label, url) pairs shown as tap-through links."""
     token = os.environ.get("TELEGRAM_BOT_TOKEN")
-    if not token or not os.path.exists(CHAT_ID_FILE):
+    chat_id = telegram_chat_id()
+    if not token:
         print("Telegram not set up, skipping.", flush=True)
         return
-    chat_id = open(CHAT_ID_FILE).read().strip()
     fields = {"chat_id": chat_id, "text": message, "parse_mode": "HTML",
               "disable_web_page_preview": "true"}
     if buttons:

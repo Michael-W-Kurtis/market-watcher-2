@@ -102,16 +102,22 @@ You need Python 3.8 or newer. The watcher itself has nothing to pip install.
 
 ## Setup
 1. Keep the files in ~/scripts/market-watcher
-2. cp env.example .env   then edit .env and fill in the Telegram bot token.
+2. cp env.example .env   then edit .env and fill in TELEGRAM_BOT_TOKEN
+   and TELEGRAM_CHAT_ID (the chat the bot should message; one id, no
+   spaces).
    If .env still has STOCK_STEP_PCT, delete that line (or set the new
    step variables and leave the warning until you do).
-3. Put the Telegram chat id in .telegram_chat_id (one line, no spaces)
-4. Test once without sending to Telegram:
+   If this install already has the chat id in .telegram_chat_id, copy
+   that line into TELEGRAM_CHAT_ID. The old file still works until you
+   delete it: when TELEGRAM_CHAT_ID is unset the script reads the file
+   and prints a one-line deprecation warning. After TELEGRAM_CHAT_ID is
+   set, delete .telegram_chat_id.
+3. Test once without sending to Telegram:
        python3 market_watch.py --tiers
        python3 market_watch.py --once --no-telegram
        python3 market_watch.py --once --after-close --no-telegram
    `--tiers` only prints each section and its step. It does not fetch prices.
-5. Schedule cron (`crontab -e`). The price line runs all week so crypto
+4. Schedule cron (`crontab -e`). The price line runs all week so crypto
    is seen overnight and on weekends. Stocks, ETFs, and indices are
    still scored only while the cash session is open, so the wider
    schedule does not alert equities on Saturday. The two evening lines
@@ -150,7 +156,8 @@ You need Python 3.8 or newer. The watcher itself has nothing to pip install.
   local date, same as before. Crypto uses `crypto_date` in UTC. Leave
   the machine on America/New_York.
 - python3 test_watch.py checks the step logic, the section split, the
-  NAV freshness rule, and the crypto weekend rules, and prints a sample
+  NAV freshness rule, the crypto weekend rules, and whether the Telegram
+  chat id comes from TELEGRAM_CHAT_ID or the old file, and prints a sample
   message without sending anything (add --live to fetch real index and
   crypto quotes).
 - --quiet-start (used by run_watcher.sh) means a mid-day restart of the
@@ -162,4 +169,8 @@ You need Python 3.8 or newer. The watcher itself has nothing to pip install.
   mutual funds. run_watcher.sh is still the daytime loop only. It waits
   for the open and stops when the cash session ends. Overnight crypto
   comes from the every-5-minutes cron line.
-- .env and .telegram_chat_id live in this directory. They are not in git.
+- .env lives in this directory and is not in git. It holds
+  TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID. An old .telegram_chat_id
+  file in this directory is still read when TELEGRAM_CHAT_ID is unset,
+  with a deprecation warning. That file is not in git either. Delete
+  it once the id is in .env.

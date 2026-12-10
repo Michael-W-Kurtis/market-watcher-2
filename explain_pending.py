@@ -135,6 +135,10 @@ def send_note(ev, text):
 
 
 def main():
+    # explain_pending.sh does not export .env. Load it here so
+    # TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID reach send_telegram.
+    # Importing market_watch already loaded it; this picks up a file
+    # written after import.
     market_watch.load_env()
     state = load_state()
     events = pending_events(state)

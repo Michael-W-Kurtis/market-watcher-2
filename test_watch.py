@@ -2,10 +2,12 @@
 """Offline checks for market_watch.py. Sends nothing to Telegram.
 Run: python3 test_watch.py   (add --live to also fetch real
 index quotes from Yahoo and render them)."""
+import io
 import json
 import os
 import sys
 import tempfile
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
 
 import market_watch as mw
@@ -165,6 +167,133 @@ def test_legacy_env():
                 os.environ[k] = v
         mw.load_steps()
     print("legacy STOCK_STEP_PCT: fallback when unset, ignored when bad")
+
+
+def test_telegram_chat_id():
+    """TELEGRAM_CHAT_ID wins. The old file is a warned fallback.
+    Neither source is an error that names TELEGRAM_CHAT_ID."""
+    saved_id = os.environ.get("TELEGRAM_CHAT_ID")
+    saved_token = os.environ.get("TELEGRAM_BOT_TOKEN")
+    old_path = mw.CHAT_ID_FILE
+    chat_path = None
+    env_path = None
+
+    def restore_env():
+        if saved_id is None:
+            os.environ.pop("TELEGRAM_CHAT_ID", None)
+        else:
+            os.environ["TELEGRAM_CHAT_ID"] = saved_id
+        if saved_token is None:
+            os.environ.pop("TELEGRAM_BOT_TOKEN", None)
+        else:
+            os.environ["TELEGRAM_BOT_TOKEN"] = saved_token
+
+    try:
+        fd, chat_path = tempfile.mkstemp(prefix="telegram-chat-id-")
+        os.close(fd)
+        os.unlink(chat_path)
+        mw.CHAT_ID_FILE = chat_path
+
+        os.environ["TELEGRAM_CHAT_ID"] = " 111 "
+        err = io.StringIO()
+        with redirect_stderr(err):
+            assert mw.telegram_chat_id() == "111"
+        assert err.getvalue() == ""
+
+        with open(chat_path, "w") as f:
+            f.write("222\n")
+        err = io.StringIO()
+        with redirect_stderr(err):
+            assert mw.telegram_chat_id() == "111"
+        assert "deprecated" not in err.getvalue()
+
+        os.environ.pop("TELEGRAM_CHAT_ID", None)
+        err = io.StringIO()
+        with redirect_stderr(err):
+            assert mw.telegram_chat_id() == "222"
+        warning = err.getvalue()
+        assert "deprecated" in warning
+        assert "TELEGRAM_CHAT_ID" in warning
+        assert ".telegram_chat_id" in warning
+
+        # A blank variable is unset, so the file is still the fallback.
+        os.environ["TELEGRAM_CHAT_ID"] = "   "
+        err = io.StringIO()
+        with redirect_stderr(err):
+            assert mw.telegram_chat_id() == "222"
+        assert "deprecated" in err.getvalue()
+
+        os.environ.pop("TELEGRAM_CHAT_ID", None)
+        os.unlink(chat_path)
+        try:
+            mw.telegram_chat_id()
+            raised = False
+        except SystemExit as e:
+            raised = True
+            assert e.code != 0
+            assert "TELEGRAM_CHAT_ID" in str(e)
+        assert raised
+
+        with open(chat_path, "w") as f:
+            f.write("  \n")
+        try:
+            mw.telegram_chat_id()
+            raised = False
+        except SystemExit as e:
+            raised = True
+            assert "TELEGRAM_CHAT_ID" in str(e)
+        assert raised
+
+        # Missing chat id fails before any network call, even with a token.
+        os.unlink(chat_path)
+        os.environ["TELEGRAM_BOT_TOKEN"] = "test-token"
+        try:
+            mw.send_telegram("hi")
+            raised = False
+        except SystemExit as e:
+            raised = True
+            assert "TELEGRAM_CHAT_ID" in str(e)
+        assert raised
+
+        # Token missing, chat id present: do not send, and do not fail.
+        os.environ.pop("TELEGRAM_BOT_TOKEN", None)
+        os.environ["TELEGRAM_CHAT_ID"] = "333"
+        out = io.StringIO()
+        with redirect_stdout(out):
+            mw.send_telegram("hi")
+        assert "skipping" in out.getvalue()
+
+        # The same resolution works when only .env has the id, which is
+        # how explain_pending.py sees it (the shell does not export .env).
+        os.environ.pop("TELEGRAM_CHAT_ID", None)
+        fd, env_path = tempfile.mkstemp(prefix="market-watch-env-", suffix=".env")
+        os.close(fd)
+        with open(env_path, "w") as f:
+            f.write("# comment on its own line\n"
+                    "TELEGRAM_BOT_TOKEN='bot-token'\n"
+                    "TELEGRAM_CHAT_ID='444'\n")
+        mw.load_env(env_path)
+        assert os.environ.get("TELEGRAM_CHAT_ID") == "444"
+        assert os.environ.get("TELEGRAM_BOT_TOKEN") == "bot-token"
+        err = io.StringIO()
+        with redirect_stderr(err):
+            assert mw.telegram_chat_id() == "444"
+        assert err.getvalue() == ""
+        # The file is still there and ignored once the variable is set.
+        with open(chat_path, "w") as f:
+            f.write("222\n")
+        err = io.StringIO()
+        with redirect_stderr(err):
+            assert mw.telegram_chat_id() == "444"
+        assert "deprecated" not in err.getvalue()
+    finally:
+        mw.CHAT_ID_FILE = old_path
+        restore_env()
+        for path in (chat_path, env_path):
+            if path and os.path.exists(path):
+                os.remove(path)
+    print("telegram chat id: TELEGRAM_CHAT_ID wins, old file warns, "
+          "neither fails")
 
 
 def test_legacy_section():
@@ -509,6 +638,7 @@ if __name__ == "__main__":
     test_steps()
     test_index_reversal()
     test_legacy_env()
+    test_telegram_chat_id()
     test_legacy_section()
     test_eastern_and_nav()
     test_mutual_mode()
