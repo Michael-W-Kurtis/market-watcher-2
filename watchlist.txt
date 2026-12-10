@@ -1,0 +1,46 @@
+# Symbols can share a line. A # line is a comment, unless the whole
+# comment is a section heading: Indices, Bluechips, Startups, ETFs,
+# Crypto, or Mutual Funds. The first time a symbol appears is the one
+# that counts.
+# A line starting with ^ is an index; only its first word is read.
+# The three indices below are watched even if these lines are removed.
+
+# Indices
+^GSPC  S&P 500 index
+^DJI   Dow Jones Industrial Average
+^IXIC  Nasdaq Composite
+
+# Bluechips
+# Large, established companies. Step: STOCK_STEP_PCT_BLUECHIPS (default 1%).
+# Sorted by judgment from the old Stocks list. Move a name under Startups
+# if a 1% step is too noisy for it.
+BG BRK-B LLY NVDA PLTR TSLA AZN JNJ MRK BMY CRWD PANW FTNT ZS NET
+
+# Startups
+# Smaller, clinical-stage, or speculative names. Step: STOCK_STEP_PCT_STARTUPS (default 5%).
+ABUS BEAM DNA DYN INTC LWLG MGTX MYGN NTLA PRME PSNL QURE RARE RCKT RGNX SRPT STOK VOR SNDK XYZ SPCX BNTX ALNY IONS ESI TXG VRTX ILMN BE NTR REGN CLS CRSP
+MRNA EDIT
+CORT ARVN AMGN DNLI ARWR PRTA MDT BSX LNTH PACS NHC GRDN ADUS SNDA PNTG SBRA OHI CTRE LTC
+OKTA S TENB QLYS CHKP SAIL BB RBRK GEN OSPN RDWR RPD OTEX VRNS CLBT ATEN TLS AVGO NTCT PSN
+
+# ETFs
+# Exchange-traded funds. They reprice all day, so the intraday check applies.
+# Step: ETF_STEP_PCT (default 2%, the old stock/ETF step).
+BND QDIV SCHA SCHB SCHD SCHF SCHH SCHM SCHR SGOV SPY VDC VDE VIG VOO VTI XLE ZROZ
+
+# Crypto
+# Bitcoin, Ethereum, and Solana. They trade 24/7, so this section is
+# checked overnight, on weekends, and on US holidays as well as during
+# the cash session. The move is from the prior UTC-day close (Yahoo's
+# previous close on the 1-day chart). The step resets at 00:00 UTC,
+# when that close rolls. Step: CRYPTO_STEP_PCT (default 5%, same idea
+# as Startups: a 1% step would alert all day).
+BTC-USD ETH-USD SOL-USD
+
+# Mutual Funds
+# Once-a-day NAV. The 5-minute run ignores this section. The evening run
+# (`run_once.sh --after-close`) compares the latest NAV to the previous one.
+# Step: MUTUAL_FUND_STEP_PCT (default 1%). None of the old "ETFs" names
+# were mutual funds, so this section starts empty. A fund ticker is usually
+# five letters ending in X, for example:
+# VFIAX

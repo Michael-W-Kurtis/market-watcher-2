@@ -1,0 +1,8 @@
+.env
+.telegram_chat_id
+.explain_webhook_url
+logs/
+*.log
+*.jsonl
+__pycache__/
+state*.json
